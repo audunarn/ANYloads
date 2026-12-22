@@ -55,6 +55,10 @@ _FUNCTIONS: Mapping[str, Callable[..., np.ndarray]] = {
     "sign": np.sign,
 }
 
+#: Number of arguments, where it is not one. NumPy takes a further argument as
+#: the output array and would overwrite a variable.
+_ARGUMENT_COUNTS: Mapping[str, int] = {"min": 2, "max": 2, "clip": 3, "where": 3}
+
 #: Names that cannot be shadowed by a case parameter.
 RESERVED_NAMES: frozenset[str] = frozenset(
     {*COORDINATE_NAMES, "t", *BUILTIN_CONSTANTS, *_FUNCTIONS}
@@ -119,6 +123,12 @@ def _validate(node: ast.AST, text: str) -> None:
             )
         if node.keywords:
             raise ExpressionError(f"{text!r}: keyword arguments are not allowed")
+        wanted = _ARGUMENT_COUNTS.get(node.func.id, 1)
+        if len(node.args) != wanted:
+            raise ExpressionError(
+                f"{text!r}: {node.func.id} takes {wanted} "
+                f"argument{'' if wanted == 1 else 's'}, not {len(node.args)}"
+            )
         for argument in node.args:
             _validate(argument, text)
     else:

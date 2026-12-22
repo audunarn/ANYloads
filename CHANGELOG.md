@@ -2,6 +2,14 @@
 
 ## 0.1.0 (unreleased)
 
+- MCP provider for the `loads` domain (`anyloads.mcp_provider`): read-only pressure
+  expressions and tables, Airy wave kinematics, JONSWAP bins and Morison force.
+  Python pressure code is not reachable through it.
+
+- A formula with the wrong number of arguments to a function is refused. Before,
+  `sqrt(x, z) + z` or `max(x, y, z)` gave a wrong value and overwrote a variable,
+  because NumPy takes the extra argument as its output array.
+
 First version. Moved from ANYfem, where it was written, so that ANYfem and
 ANYworkspaceAI evaluate a load definition identically:
 

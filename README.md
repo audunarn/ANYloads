@@ -87,4 +87,20 @@ path and SHA-256 are recorded and a changed file is refused. Excel needs
 `CaseContext.number` is 1, 2, 3 ...; the application decides numbering (ANYfem
 numbers cases in creation order and a series step as step + 1).
 
+## Use from an LLM (MCP)
+
+The package provides the `loads` domain to the `anymcp` host (entry point group
+`anymcp.providers`); it needs no extra dependency. Operations: `check_expression`,
+`evaluate_expression`, `table_summary`, `table_interpolate`, `wave_kinematics`,
+`jonswap`, `morison_force`.
+
+```console
+anymcp serve --domains loads --root <folder with pressure tables>
+```
+
+Limits: all operations only read. Python pressure code cannot be run or trusted.
+Tables are read only under the root and keep the file's pressure unit. At most 500
+points or frequency bins per call. Waves are one linear Airy component without
+current; envelopes, pressure histories and spectral realizations are not offered.
+
 Licensed under MPL-2.0.
