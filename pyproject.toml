@@ -38,6 +38,9 @@ dev = [
   "openpyxl>=3.1",
 ]
 
+[project.entry-points."anymcp.providers"]
+loads = "anyloads.mcp_provider:provider"
+
 [project.urls]
 Homepage = "https://github.com/audunarn/ANYloads"
 Repository = "https://github.com/audunarn/ANYloads"
