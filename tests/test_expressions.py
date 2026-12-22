@@ -63,3 +63,37 @@ def test_an_unknown_name_and_a_non_finite_result_are_errors():
 
 def test_expression_names_lists_variables_not_functions():
     assert expression_names("rho*g*max(0, d - z)") == {"rho", "g", "d", "z"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "sqrt(x, z) + z",  # numpy would write the root into z and return it
+        "sin(x, z) * 0 + z",
+        "max(x, y, z)",  # the third argument would be the output array
+        "min(x, y, z)",
+        "clip(x, 0, 1, z)",
+        "where(x)",  # numpy returns indices for one argument
+        "where(x > 0, y)",
+        "sqrt()",
+        "max(x)",
+        "clip(x, 0.3)",
+    ],
+)
+def test_a_wrong_number_of_arguments_is_refused_and_inputs_are_untouched(text):
+    x, y, z = np.array([4.0, 9.0]), np.array([1.0, 50.0]), np.array([10.0, 20.0])
+    with pytest.raises(ExpressionError, match="argument"):
+        evaluate_expression(text, {"x": x, "y": y, "z": z})
+    with pytest.raises(ExpressionError, match="argument"):
+        check_expression(text)
+    assert x.tolist() == [4.0, 9.0] and y.tolist() == [1.0, 50.0] and z.tolist() == [10.0, 20.0]
+
+
+def test_every_function_still_takes_its_ordinary_arguments():
+    x = np.array([0.25, 0.75])
+    for name in ("abs", "sqrt", "exp", "log", "sin", "cos", "tan", "tanh", "cosh", "sinh", "sign"):
+        assert evaluate_expression(f"{name}(x)", {"x": x}).tolist() == getattr(np, name)(x).tolist()
+    assert evaluate_expression("max(x, 0.5)", {"x": x}).tolist() == [0.5, 0.75]
+    assert evaluate_expression("max(max(x, 0.5), 0.6)", {"x": x}).tolist() == [0.6, 0.75]
+    assert evaluate_expression("clip(x, 0.3, 0.5)", {"x": x}).tolist() == [0.3, 0.5]
+    assert evaluate_expression("where(x > 0.5, 1, 2)", {"x": x}).tolist() == [2.0, 1.0]
