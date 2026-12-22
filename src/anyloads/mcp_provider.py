@@ -137,7 +137,7 @@ _TABLE = {
                  enum=["number", "time", "name", "none"]),
     "length_scale": _number("Factor from the file's x,y,z to m (1 = m, 0.001 = mm)", exclusiveMinimum=0),
     "sheet": _text("Excel sheet, default the first"),
-    "columns": {"type": "object", "additionalProperties": {"type": ["string", "integer"]},
+    "columns": {"type": "object", "additionalProperties": {"type": ["string", "integer"], "minimum": 0},
                 "description": "Override columns: key,x,y,z,pressure -> header name or 0-based position"},
 }
 _POSITIVE_VALUES = {"type": "array", "minItems": 1, "maxItems": 500,
@@ -251,7 +251,7 @@ class _LoadsSession(_Session):
         }
 
     def _do_table_interpolate(self, arguments):
-        from .tables import interpolate_table
+        from .tables import _matching_rows, interpolate_table, read_table
 
         key, method = arguments["key"], arguments["method"]
         if (method == "idw") != ("neighbours" in arguments):
@@ -263,6 +263,14 @@ class _LoadsSession(_Session):
         settings = {name: arguments[name] for name in ("neighbours", "max_distance", "interpolate_time")
                     if name in arguments}
         table = self._table(arguments, method=method, **settings)
+        if key in ("number", "time"):
+            # The owner pools the rows of every stored value that matches to rounding.
+            stored = read_table(table).keys
+            found = sorted({float(item) for item in stored[_matching_rows(stored, float(arguments["case"]))]})
+            if len(found) > 1:
+                raise Refusal("AMBIGUOUS_CASE", f"the table holds {len(found)} {key} values that match the case "
+                              "to rounding; their rows would be mixed", path="$.case",
+                              details={"values": found[:10]})
         values = interpolate_table(table, arguments.get("case"), arguments["points"])
         return {"values": values.tolist(), "sha256": table.sha256,
                 "max_distance_m": table.max_distance, "interpolate_time": table.interpolate_time,

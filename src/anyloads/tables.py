@@ -368,7 +368,7 @@ def read_table(spec) -> TableData:
         raise PressureTableError(f"pressure table {spec.path} does not exist") from None
     cache_key = (
         str(path), status.st_mtime_ns, status.st_size, spec.sha256,
-        spec.sheet, spec.key, tuple(sorted((k, str(v)) for k, v in spec.columns.items())),
+        spec.sheet, spec.key, tuple(sorted((k, repr(v)) for k, v in spec.columns.items())),
         spec.length_scale,
     )
     cached = _CACHE.get(cache_key)
@@ -515,6 +515,13 @@ def _spatial(
     return np.einsum("ij,ij->i", weights, values[index])
 
 
+def _matching_rows(keys: np.ndarray, value: float) -> np.ndarray:
+    """Rows whose case number or time equals ``value`` to rounding."""
+
+    tolerance = 1e-9 * max(1.0, abs(value))
+    return np.flatnonzero(np.abs(keys.astype(float) - value) <= tolerance)
+
+
 def interpolate_table(
     spec, selector, centroids: np.ndarray
 ) -> np.ndarray:
@@ -551,8 +558,7 @@ def interpolate_table(
         raise PressureTableError(
             f"the table is keyed by {spec.key}, but {selector!r} is not a number"
         ) from None
-    tolerance = 1e-9 * max(1.0, abs(value))
-    exact = np.flatnonzero(np.abs(data.keys.astype(float) - value) <= tolerance)
+    exact = _matching_rows(data.keys, value)
     label = f"{spec.key} {value:g}"
     if len(exact):
         return _spatial(data, ("n", float(data.keys[exact[0]])), exact, centroids, spec, label)

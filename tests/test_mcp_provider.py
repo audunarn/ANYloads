@@ -115,3 +115,28 @@ def test_python_pressure_code_is_not_reachable(call, tmp_path, monkeypatch) -> N
         with pytest.raises(ValueError, match="unknown field"):
             call("evaluate_expression", expression="1", points=[[0, 0, 0]], **extra)
     assert not store.exists()
+
+
+def test_column_selector_type_is_not_confused_by_the_cache(call, tmp_path) -> None:
+    (tmp_path / "p.csv").write_text("alternate,case,x,y,z,0\n25,1,0,0,0,100\n")
+    given = {"path": "p.csv", "key": "number", "length_scale": 1, "method": "nearest", "points": [[0, 0, 0]]}
+    with pytest.raises(anyloads.PressureTableError, match="no rows"):
+        call("table_interpolate", **given, columns={"pressure": 0}, case=2)
+    assert call("table_interpolate", **given, columns={"pressure": "0"}, case=1)["values"] == [100.0]
+
+
+@pytest.mark.parametrize("key", ["time", "number"])
+def test_a_case_that_matches_two_stored_values_is_refused(call, tmp_path, key) -> None:
+    (tmp_path / "p.csv").write_text("time,x,y,z,pressure\n0.1,0,0,0,10\n0.1000000005,0,0,0,90\n")
+    with pytest.raises(ValueError) as caught:
+        call("table_interpolate", path="p.csv", key=key, columns={"key": "time"}, length_scale=1,
+             case=0.1000000005, method="nearest", points=[[0, 0, 0]])
+    assert caught.value.code == "AMBIGUOUS_CASE"
+
+
+def test_negative_column_position_is_refused(call, tmp_path) -> None:
+    (tmp_path / "p.csv").write_text("x,y,z,pressure,temperature\n0,0,0,100,25\n")
+    with pytest.raises(ValueError) as caught:
+        call("table_interpolate", path="p.csv", key="none", length_scale=1, method="nearest",
+             columns={"pressure": -1}, points=[[0, 0, 0]])
+    assert caught.value.code == "BAD_ARGUMENTS"
