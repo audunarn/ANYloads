@@ -5,7 +5,7 @@ whitelist), pressure tables read from files under the allowed root, linear wave
 kinematics, JONSWAP bins and Morison force.  Python pressure code is not
 reachable: no operation takes code, and nothing here runs or trusts it.
 
-The module describes operations as plain data for the ``anymcp.providers``
+The module describes operations as plain data for the ``anyxmcp.providers``
 contract, version 1.  It imports no MCP or LLM package and no numerics until a
 call needs them.
 """
