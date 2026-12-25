@@ -115,7 +115,7 @@ class FloatingCoupledLoadHistory:
                     isinstance(t, bool) or not isinstance(t, (int, float)) for t in interval):
                 raise ValueError('invalid admitted floating interval')
             try:
-                bounds = tuple(float(t) for t in interval)
+                bounds = tuple(float(t) for t in json.loads(json.dumps(interval)))   # the values as stored
             except OverflowError as error:
                 raise ValueError('invalid admitted floating interval') from error
             if len(bounds) != 2 or not all(math.isfinite(t) for t in bounds) or bounds[1] < bounds[0]:

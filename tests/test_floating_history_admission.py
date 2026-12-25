@@ -71,3 +71,12 @@ def test_interval_survives_the_project_record_and_refuses_an_outside_selection_t
         back.evaluate(1.96)
     with pytest.raises(ValueError, match='outside the admitted interval'):
         FloatingCoupledLoadHistory.from_dict({**data, 'times': [1.96], 'selected_window': [1.96, 1.96]})
+
+
+def test_interval_bounds_are_checked_as_stored():
+    class Wide(float):                            # float() and the stored JSON value disagree
+        def __float__(self):
+            return -1e9 if self == 0. else 1e9
+    binding = {**{k: f'{k}-id' for k in BINDING_KEYS}, ADMITTED_INTERVAL_KEY: [Wide(0.), Wide(.01)]}
+    with pytest.raises(ValueError, match='outside the admitted interval'):
+        make(binding=binding, times=(5.,), selected_window=(5., 5.))
