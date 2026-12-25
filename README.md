@@ -102,7 +102,9 @@ to the line and `t` the part along it:
 `Cm` and `Ca` are given separately; `Cm = 1 + Ca` is not assumed. Buoyancy is not included:
 the line mechanics own it. The caller must keep the line submerged; wetting is not checked
 here. The result also holds the analytic derivatives with respect to both velocities, both
-accelerations, the line axis and `L`.
+accelerations, the line axis and `L`. `relative_drag_power` is the drag dotted with `w` in
+watts, so it is never negative; the field of that name in `anyloads.marine` uses the line
+velocity minus the fluid velocity and has the opposite sign.
 
 ```python
 from anyloads.marine_line import LineHydrodynamics, line_morison_force
