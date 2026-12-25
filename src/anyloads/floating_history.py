@@ -14,6 +14,7 @@ from types import MappingProxyType
 import numpy as np
 
 TYPE = 'floating_coupled_load_history_v1'
+ADMITTED_INTERVAL_KEY = 'admitted_interval_s'
 CONTRIBUTIONS = ('pressure', 'weight', 'inertia')
 BINDING_KEYS = ('source', 'equilibrium', 'geometry', 'mass', 'backend', 'dofs', 'axes', 'units', 'reference',
                 'phase', 'realization')
@@ -72,7 +73,8 @@ class FloatingCoupledLoadHistory:
             raise ValueError('floating history times must be finite and strictly increasing')
         object.__setattr__(self, 'times', ts)
         win = tuple(float(t) for t in self.selected_window)
-        if win and (len(win) != 2 or win[1] < win[0] or (ts and not (win[0] <= ts[0] and ts[-1] <= win[1]))):
+        if win and (len(win) != 2 or any(not math.isfinite(t) for t in win) or win[1] < win[0]
+                    or (ts and not (win[0] <= ts[0] and ts[-1] <= win[1]))):
             raise ValueError('selected window must be (start, end) containing the selected times')
         object.__setattr__(self, 'selected_window', win)
         if not isinstance(self.payload, (bytes, bytearray)):
@@ -104,8 +106,24 @@ class FloatingCoupledLoadHistory:
         missing = [k for k in BINDING_KEYS if k not in self.binding or self.binding[k] in (None, '', {})]
         if missing:
             raise ValueError(f'floating history binding lacks {missing}')
+        # A present entry must be a valid interval; None is refused rather than read as "no limit".
+        # Read from the plain copy that is frozen below, so the checked interval is the enforced one.
+        plain = _thaw(self.binding)
+        if ADMITTED_INTERVAL_KEY in plain:
+            interval = plain[ADMITTED_INTERVAL_KEY]
+            if not isinstance(interval, list) or any(
+                    isinstance(t, bool) or not isinstance(t, (int, float)) for t in interval):
+                raise ValueError('invalid admitted floating interval')
+            try:
+                bounds = tuple(float(t) for t in json.loads(json.dumps(interval)))   # the values as stored
+            except OverflowError as error:
+                raise ValueError('invalid admitted floating interval') from error
+            if len(bounds) != 2 or not all(math.isfinite(t) for t in bounds) or bounds[1] < bounds[0]:
+                raise ValueError('invalid admitted floating interval')
+            if any(t < bounds[0] or t > bounds[1] for t in (*ts, *win)):
+                raise ValueError('floating selection lies outside the admitted interval')
         # Deep-immutable binding: JSON-normalised, then read-only mappings and tuples all the way down.
-        object.__setattr__(self, 'binding', _freeze(json.loads(json.dumps(_thaw(self.binding), sort_keys=True, allow_nan=False))))
+        object.__setattr__(self, 'binding', _freeze(json.loads(json.dumps(plain, sort_keys=True, allow_nan=False))))
         expected = self._digest()
         if self.content_sha256 and self.content_sha256 != expected:
             raise ValueError('floating history content identity mismatch')
@@ -161,10 +179,22 @@ class FloatingCoupledLoadHistory:
     def is_static(self):
         return bool(np.all(self.amplitude == 0.0))
 
-    def _phasor(self, time):
+    def validate_time(self, time):
+        """Validate an absolute time against this history's immutable admission binding.
+
+        Older neutral histories without the optional binding retain their prior
+        finite-time contract. Application admission markers control migration.
+        """
         t = float(time)
         if not math.isfinite(t):
             raise ValueError('floating history time must be finite')
+        interval = self.binding.get(ADMITTED_INTERVAL_KEY)
+        if interval is not None and not float(interval[0]) <= t <= float(interval[1]):
+            raise ValueError('floating time lies outside the admitted interval')
+        return t
+
+    def _phasor(self, time):
+        t = self.validate_time(time)
         return self.amplitude * np.exp(1j * self.phase) * np.exp(-1j * self.omega * t)
 
     def evaluate(self, time, contributions=CONTRIBUTIONS, include_static=True):
