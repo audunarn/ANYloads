@@ -87,6 +87,37 @@ path and SHA-256 are recorded and a changed file is refused. Excel needs
 `CaseContext.number` is 1, 2, 3 ...; the application decides numbering (ANYfem
 numbers cases in creation order and a series step as step + 1).
 
+## Line loads (Morison)
+
+`anyloads.marine_line.line_morison_force` gives the force in newtons on one end of a fully
+submerged line segment (mooring line, cable), in world axes and SI units. `D` is the
+diameter, `L` the length the end represents now, `V` its displaced volume, `rho` the fluid
+density and `w` the fluid velocity minus the line velocity. Subscript `n` is the part normal
+to the line and `t` the part along it:
+
+- drag: `0.5 rho D L Cd_n |w_n| w_n + 0.5 rho pi D L Cd_t |w_t| w_t`
+- fluid inertia: `rho V (Cm_n a_fluid_n + Cm_t a_fluid_t)`
+- added mass: `-rho V (Ca_n a_line_n + Ca_t a_line_t)`
+
+`Cm` and `Ca` are given separately; `Cm = 1 + Ca` is not assumed. Buoyancy is not included:
+the line mechanics own it. The caller must keep the line submerged; wetting is not checked
+here. The result also holds the analytic derivatives with respect to both velocities, both
+accelerations, the line axis and `L`. `relative_drag_power` is the drag dotted with `w` in
+watts, so it is never negative; the field of that name in `anyloads.marine` uses the line
+velocity minus the fluid velocity and has the opposite sign.
+
+```python
+from anyloads.marine_line import LineHydrodynamics, line_morison_force
+
+line = LineHydrodynamics(diameter=0.1, drag_normal=1.0, drag_tangential=0.0,
+                         added_mass_normal=1.0, added_mass_tangential=0.0,
+                         inertia_normal=2.0, inertia_tangential=1.0)
+still = [0.0, 0.0, 0.0]
+load = line_morison_force(line, 1000.0, 2.0, 0.0157, [0.0, 2.0, 0.0], still, still, still,
+                          [1.0, 0.0, 0.0])
+load.force   # [0, 400, 0] N: 2 m/s across the line
+```
+
 ## Use from an LLM (MCP)
 
 The package provides the `loads` domain to the `anyxmcp` host (entry point group
