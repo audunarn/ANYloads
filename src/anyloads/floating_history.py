@@ -107,9 +107,11 @@ class FloatingCoupledLoadHistory:
         if missing:
             raise ValueError(f'floating history binding lacks {missing}')
         # A present entry must be a valid interval; None is refused rather than read as "no limit".
-        if ADMITTED_INTERVAL_KEY in self.binding:
-            interval = self.binding[ADMITTED_INTERVAL_KEY]
-            if not isinstance(interval, (list, tuple)) or any(
+        # Read from the plain copy that is frozen below, so the checked interval is the enforced one.
+        plain = _thaw(self.binding)
+        if ADMITTED_INTERVAL_KEY in plain:
+            interval = plain[ADMITTED_INTERVAL_KEY]
+            if not isinstance(interval, list) or any(
                     isinstance(t, bool) or not isinstance(t, (int, float)) for t in interval):
                 raise ValueError('invalid admitted floating interval')
             try:
@@ -121,7 +123,7 @@ class FloatingCoupledLoadHistory:
             if any(t < bounds[0] or t > bounds[1] for t in (*ts, *win)):
                 raise ValueError('floating selection lies outside the admitted interval')
         # Deep-immutable binding: JSON-normalised, then read-only mappings and tuples all the way down.
-        object.__setattr__(self, 'binding', _freeze(json.loads(json.dumps(_thaw(self.binding), sort_keys=True, allow_nan=False))))
+        object.__setattr__(self, 'binding', _freeze(json.loads(json.dumps(plain, sort_keys=True, allow_nan=False))))
         expected = self._digest()
         if self.content_sha256 and self.content_sha256 != expected:
             raise ValueError('floating history content identity mismatch')

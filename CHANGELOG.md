@@ -6,8 +6,9 @@
   (`floating_history.ADMITTED_INTERVAL_KEY`). Its selected times and window must lie
   inside that interval, and evaluation at any other time is refused. Histories without
   the entry evaluate as before.
-- A floating history's selected window must be finite. Before, a window with a NaN or
-  infinite end could be accepted.
+- A floating history's selected window must be finite. Before, a NaN or infinite start
+  or end could be accepted, for example `(-inf, 1.0)`. This holds with and without
+  `admitted_interval_s`, also for a stored record.
 
 - MCP provider for the `loads` domain (`anyloads.mcp_provider`): read-only pressure
   expressions and tables, Airy wave kinematics, JONSWAP bins and Morison force.

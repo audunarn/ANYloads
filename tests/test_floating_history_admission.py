@@ -50,3 +50,24 @@ def test_admitted_interval_ends_are_inclusive():
 def test_non_finite_selected_window_refuses_without_the_binding(window):
     with pytest.raises(ValueError, match='selected window'):
         make(selected_window=window)
+
+
+def test_interval_checked_at_construction_is_the_one_enforced_afterwards():
+    class Key:                                    # normalises to the same JSON key as the real entry
+        def __str__(self):
+            return ADMITTED_INTERVAL_KEY
+    binding = {**{k: f'{k}-id' for k in BINDING_KEYS}, ADMITTED_INTERVAL_KEY: (0., 1e9), Key(): (0., .01)}
+    with pytest.raises(ValueError, match='outside the admitted interval'):
+        make(binding=binding, times=(1.,), selected_window=(1., 1.))
+
+
+def test_interval_survives_the_project_record_and_refuses_an_outside_selection_there():
+    payload = payload_of(bound_history())
+    h = FloatingCoupledLoadHistory.from_payload(payload, times=(0., .01), selected_window=(0., .01))
+    data = h.to_dict()
+    back = FloatingCoupledLoadHistory.from_dict(data)
+    assert back.binding[ADMITTED_INTERVAL_KEY] == (0., .01) and back.content_sha256 == h.content_sha256
+    with pytest.raises(ValueError, match='outside the admitted interval'):
+        back.evaluate(1.96)
+    with pytest.raises(ValueError, match='outside the admitted interval'):
+        FloatingCoupledLoadHistory.from_dict({**data, 'times': [1.96], 'selected_window': [1.96, 1.96]})
