@@ -106,13 +106,15 @@ class FloatingCoupledLoadHistory:
         missing = [k for k in BINDING_KEYS if k not in self.binding or self.binding[k] in (None, '', {})]
         if missing:
             raise ValueError(f'floating history binding lacks {missing}')
-        interval = self.binding.get(ADMITTED_INTERVAL_KEY)
-        if interval is not None:
-            if not isinstance(interval,(list,tuple)):
+        # A present entry must be a valid interval; None is refused rather than read as "no limit".
+        if ADMITTED_INTERVAL_KEY in self.binding:
+            interval = self.binding[ADMITTED_INTERVAL_KEY]
+            if not isinstance(interval, (list, tuple)) or any(
+                    isinstance(t, bool) or not isinstance(t, (int, float)) for t in interval):
                 raise ValueError('invalid admitted floating interval')
             try:
                 bounds = tuple(float(t) for t in interval)
-            except (TypeError, ValueError, OverflowError) as error:
+            except OverflowError as error:
                 raise ValueError('invalid admitted floating interval') from error
             if len(bounds) != 2 or not all(math.isfinite(t) for t in bounds) or bounds[1] < bounds[0]:
                 raise ValueError('invalid admitted floating interval')

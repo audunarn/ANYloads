@@ -2,6 +2,13 @@
 
 ## 0.1.0 (unreleased)
 
+- A floating load history may carry `admitted_interval_s` in its binding
+  (`floating_history.ADMITTED_INTERVAL_KEY`). Its selected times and window must lie
+  inside that interval, and evaluation at any other time is refused. Histories without
+  the entry evaluate as before.
+- A floating history's selected window must be finite. Before, a window with a NaN or
+  infinite end could be accepted.
+
 - MCP provider for the `loads` domain (`anyloads.mcp_provider`): read-only pressure
   expressions and tables, Airy wave kinematics, JONSWAP bins and Morison force.
   Python pressure code is not reachable through it.

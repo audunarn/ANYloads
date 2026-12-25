@@ -30,3 +30,23 @@ def test_invalid_admission_binding_refuses(interval):
 def test_legacy_neutral_histories_without_binding_retain_finite_time_api():
     h,_=make()
     assert np.isfinite(h.evaluate(1e4)).all()
+
+
+@pytest.mark.parametrize('interval', [None, ('0', '0.01'), (False, True)])
+def test_present_but_non_numeric_admission_binding_refuses_instead_of_reading_as_unbounded(interval):
+    with pytest.raises(ValueError, match='invalid admitted floating interval'):
+        bound_history(interval)
+
+
+def test_admitted_interval_ends_are_inclusive():
+    h = bound_history((0, 1))
+    assert np.isfinite(h.evaluate(0.)).all() and np.isfinite(h.evaluate(1.)).all()
+    for t in (np.nextafter(0., -1.), np.nextafter(1., 2.)):
+        with pytest.raises(ValueError, match='admitted interval'):
+            h.evaluate(t)
+
+
+@pytest.mark.parametrize('window', [(np.nan, np.nan), (0., np.inf), (-np.inf, 1.)])
+def test_non_finite_selected_window_refuses_without_the_binding(window):
+    with pytest.raises(ValueError, match='selected window'):
+        make(selected_window=window)
