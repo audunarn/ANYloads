@@ -71,3 +71,32 @@ def test_invalid_force_and_schema_refused(failure):
         with pytest.raises(LoadError):replace(s,drag_normal=-1.)
         return
     with pytest.raises(LoadError):line_morison_force(*args)
+
+
+def test_normal_drag_ignores_flow_along_the_line_and_reverses_with_line_motion():
+    s=LineHydrodynamics(.1,1.,0.,0.,0.,0.,0.);z=[0.,0.,0.];x=[1.,0.,0.]
+    load=lambda u,v:line_morison_force(s,1000.,2.,.01,u,z,v,z,x).force
+    np.testing.assert_allclose(load([5.,2.,0.],z),[0.,400.,0.],rtol=1e-15)
+    np.testing.assert_allclose(load(z,[5.,2.,0.]),[0.,-400.,0.],rtol=1e-15)
+    np.testing.assert_allclose(load([5.,2.,1.],[5.,0.,1.]),[0.,400.,0.],rtol=1e-15)
+
+
+def test_line_accelerating_with_the_fluid_keeps_only_the_displaced_fluid_force():
+    s=LineHydrodynamics(.1,0.,0.,1.,.5,2.,1.5);a=[.3,-.7,1.1];z=[0.,0.,0.]
+    f=line_morison_force(s,1000.,2.,.01,z,a,z,a,[.6,0.,.8])
+    np.testing.assert_allclose(f.force,1000.*.01*np.array(a),rtol=1e-14)
+
+
+@pytest.mark.parametrize('speed',[5e-324,1e-170,1e-160,1e-20])
+def test_vanishing_relative_speed_gives_a_finite_vanishing_drag(speed):
+    z=[0.,0.,0.];f=line_morison_force(section(),1000.,1.,.001,[speed,speed,0.],z,z,z,[1.,0.,0.])
+    assert np.abs(f.force).max()<=100.*speed and np.abs(f.fluid_velocity_derivative).max()<=200.*speed
+
+
+def test_batch_equals_single_evaluations():
+    u=np.array([[[.1,.2,.3],[1.,-2.,.5]],[[0.,0.,0.],[-.4,.1,2.]]]);z=[0.,0.,0.];x=[0.,.6,.8]
+    f=line_morison_force(section(),1000.,1.,.001,u,z,z,z,x)
+    for i in np.ndindex(2,2):
+        one=line_morison_force(section(),1000.,1.,.001,u[i],z,z,z,x)
+        np.testing.assert_array_equal(f.force[i],one.force)
+        np.testing.assert_array_equal(f.axis_derivative[i],one.axis_derivative)

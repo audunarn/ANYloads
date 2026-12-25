@@ -2,6 +2,9 @@
 
 ## 0.1.0 (unreleased)
 
+- Morison loads on fully submerged lines (`anyloads.marine_line`): drag, fluid inertia
+  and added mass on a line segment end, normal and tangential to the line, with analytic
+  derivatives. ANYfeSolver mooring lines with hydrodynamic sections need this module.
 - A floating load history may carry `admitted_interval_s` in its binding
   (`floating_history.ADMITTED_INTERVAL_KEY`). Its selected times and window must lie
   inside that interval, and evaluation at any other time is refused. A history with an
